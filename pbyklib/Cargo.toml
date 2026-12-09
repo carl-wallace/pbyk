@@ -20,10 +20,9 @@ der = { version = "0.8.1", features = ["alloc", "derive", "oid", "pem"] }
 spki = "0.8.0"
 x509-cert = "0.3.0"
 
-certval = { version = "0.2.0-rc.3", features = ["std", "rsa"] }
-# CMS decryption with the YubiKey's or the smart card's key. Not yet on crates.io: the workspace
-# [patch.crates-io] takes it from git.
-certval-cms = "0.1.0-rc.1"
+certval = { version = "0.2.0-rc.5", features = ["std", "rsa"] }
+# CMS decryption with the YubiKey's or the smart card's key.
+certval-cms = "0.1.0-rc.3"
 
 pkcs1 = "0.8.0-rc.5"
 rsa = { version = "0.10.0", features = ["pkcs1v15"] }
@@ -72,7 +71,7 @@ windows = {version = "0.61.3", features = [
 windows-future = { version = "0.2.1", optional = true }
 # The personal certificate store's NCrypt keys as certval-cms recipient credentials, for the
 # virtual smart card's decryption.
-certval-cng = { version = "0.1.0-rc.1", features = ["cms"] }
+certval-cng = { version = "0.1.0-rc.2", features = ["cms"] }
 
 [features]
 default = ["dev"]
