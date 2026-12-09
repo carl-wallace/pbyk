@@ -5,7 +5,8 @@
 # Offline-clean by design: the test job uses --lib, which runs the src/ unit tests
 # and never builds tests/ (portal_status_check.rs / scep.rs phone home to
 # pb2.redhoundsoftware.net + a DoD CA). If a `net` feature is later added to gate
-# those, switch to `cargo test --workspace --locked` without --features net.
+# those, switch to `cargo test --workspace --locked` without --features net. Offline
+# tests/ files are named one by one (--test) until then.
 name: CI
 
 on:
@@ -42,6 +43,9 @@ jobs:
           : "${SIPR_READ_TOKEN:?the SIPR_READ_TOKEN secret is empty}"
           git config --global url."https://x-access-token:${SIPR_READ_TOKEN}@github.com/RedHoundSoftware/certval_stores_sipr".insteadOf ssh://git@github.com/RedHoundSoftware/certval_stores_sipr
       - run: cargo test --workspace --lib --locked
+      # Offline integration tests, which --lib leaves out: purebred_authorize_request's
+      # verification against a PKI the test generates.
+      - run: cargo test -p pbykcorelib --test authorize_request --locked
       # The legacy_p12 arm (RC2/3DES/SHA-1 PKCS #12 parsing) is off by default;
       # keep its test coverage alive.
       - run: cargo test -p pbyklib --lib --locked --features legacy_p12

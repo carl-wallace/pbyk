@@ -9,7 +9,7 @@ use subtle_encoding::hex;
 use sha2::{Digest, Sha256};
 use signature::Signer;
 
-use certval::CertificationPathSettings;
+use certval::{CertificationPathSettings, PkiEnvironment};
 use certval_cms::{SignedDataBuilder, Signer as CmsSigner, SignerCredential, SignerPolicy};
 use cms::{
     cert::IssuerAndSerialNumber,
@@ -156,10 +156,23 @@ pub fn get_encap_content(eci: &EncapsulatedContentInfo) -> Result<Vec<u8>> {
 /// Revocation is not checked: the device holds no revocation data for the portal's certificates.
 pub async fn purebred_authorize_request(content: &[u8], env: &str) -> Result<Vec<u8>> {
     let content_info = ContentInfo::from_der(content)?;
-    let cms_env = new_cms_environment(pki_environment_for(env)?);
+    authorize_signed_data(&content_info, pki_environment_for(env)?)
+}
+
+/// Verifies `content_info` as [`purebred_authorize_request`] does, with the trust anchors and
+/// intermediates in `pe` in place of those compiled in for an environment. `pe` needs a
+/// certificate source, even an empty one: without one, certval builds no paths, including those
+/// through CA certificates the message carries.
+pub fn authorize_signed_data(content_info: &ContentInfo, pe: PkiEnvironment) -> Result<Vec<u8>> {
+    let cms_env = new_cms_environment(pe);
     let mut settings = CertificationPathSettings::new();
     settings.set_check_revocation_status(false);
-    match cms_env.verify_signed_data(&content_info, None, Some(&settings), SignerPolicy::Any) {
+    match cms_env.verify_signed_data(
+        content_info,
+        None,
+        Some(&settings),
+        SignerPolicy::FirstValid,
+    ) {
         Ok(verified) => Ok(verified.content),
         Err(e) => {
             error!("Failed to verify SignedData in purebred_authorize_request: {e}");
@@ -413,7 +426,7 @@ mod tests {
     fn verify(signed: &[u8]) -> VerifiedSignedData {
         let env = new_cms_environment(new_pki_environment());
         let content_info = ContentInfo::from_der(signed).unwrap();
-        env.verify_signed_data(&content_info, None, None, SignerPolicy::All)
+        env.verify_signed_data(&content_info, None, None, SignerPolicy::AllMustVerify)
             .unwrap()
     }
 
@@ -424,8 +437,8 @@ mod tests {
         let verified = verify(&signed);
         assert_eq!(verified.content_type, ID_DATA);
         assert_eq!(verified.content, b"phase 2 request");
-        assert_eq!(verified.signers.len(), 1);
-        let signer = &verified.signers[0];
+        assert_eq!(verified.verified_signers.len(), 1);
+        let signer = &verified.verified_signers[0];
         assert_eq!(signer.certificate, cert);
         assert!(matches!(
             signer.sid,
@@ -440,7 +453,10 @@ mod tests {
         let (signer, cert, _) = device_credential();
         let signed = prepare_scep_signed_data(&signer, cert, b"enveloped data").unwrap();
         let verified = verify(&signed);
-        let attrs = verified.signers[0].signed_attributes.as_ref().unwrap();
+        let attrs = verified.verified_signers[0]
+            .signed_attributes
+            .as_ref()
+            .unwrap();
         let oids: Vec<ObjectIdentifier> = attrs.iter().map(|a| a.oid).collect();
         for oid in [
             *RFC8894_ID_MESSAGE_TYPE,
