@@ -669,7 +669,7 @@ checksum = "46fa7b54ececc332fd705fb5f5f9e4424ab140c8fe6970f979ca03be677f5b28"
 [[package]]
 name = "certval_stores_sipr"
 version = "0.1.0"
-source = "git+ssh://git@github.com/RedHoundSoftware/certval_stores_sipr.git?branch=main#6ba7caf241a89367bb8bc345cd3d7bba84b8002a"
+source = "git+ssh://git@github.com/RedHoundSoftware/certval_stores_sipr.git?branch=main#b90852bbcb48333ace3f511d96eb9248e16461f6"
 dependencies = [
  "certval_stores_provider_core",
 ]
