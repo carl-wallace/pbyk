@@ -2,7 +2,7 @@
 resolver = "2"
 
 members = [
-    "pbyk", "pbykcorelib",
+    "cmc", "pbyk", "pbykcorelib",
     "pbyklib",
 ]
 

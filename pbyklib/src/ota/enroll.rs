@@ -86,9 +86,14 @@ where
 {
     info!("Executing Phase 3");
     let signed_data_pkcs7_der = get_signed_data(signer, ca_issued_device_cert, phase3_req, None)?;
+    post_phase3(&signed_data_pkcs7_der, phase3_url).await
+}
+
+/// Posts a signed Phase 3 request to `phase3_url`.
+pub(crate) async fn post_phase3(signed_data_pkcs7_der: &[u8], phase3_url: &str) -> Result<()> {
     match post_body(
         phase3_url,
-        &signed_data_pkcs7_der,
+        signed_data_pkcs7_der,
         "application/pkcs7-signature; charset=utf-8",
     )
     .await

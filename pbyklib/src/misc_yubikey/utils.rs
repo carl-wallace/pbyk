@@ -9,6 +9,7 @@ use std::{
 
 use log::{error, info};
 use pbykcorelib::misc::{
+    cmc::CMC_PAYLOAD_TYPE,
     pki::{new_cms_environment, new_pki_environment},
     rng::pb_rng,
 };
@@ -16,7 +17,10 @@ use rand_core::TryRng;
 
 use sha1::{Digest, Sha1};
 
-use certval_cms::{CmsEnvironment, KeyTransportAlgorithm, RecipientCredential, unpad_pkcs1v15};
+use certval_cms::{
+    CmsEnvironment, KdfAlgorithm, KeyTransportAlgorithm, KeyWrapAlgorithm, RecipientCredential,
+    cek_from_kem_secret, unpad_pkcs1v15,
+};
 use cms::{content_info::ContentInfo, signed_data::EncapsulatedContentInfo};
 use const_oid::db::rfc4519::COMMON_NAME;
 use der::zeroize::Zeroizing;
@@ -50,6 +54,7 @@ use crate::{
     Error, Result,
     misc_yubikey::{
         p12::import_p12,
+        pqc::{PQC_KEM_SLOT, is_ml_dsa, process_cmc_user_payload},
         retry::{is_transient_yubikey_error, retry_after_pcsc_drop},
         scep::process_scep_payload,
     },
@@ -351,7 +356,8 @@ struct YubiKeyRecipientKey<'y> {
     yubikey: RefCell<&'y mut YubiKey>,
     /// The slot holding the key.
     slot: SlotId,
-    /// The key's RSA size, which the card's decrypt command and the unpadding need.
+    /// The key's algorithm: an RSA size, which the card's decrypt command and the unpadding need,
+    /// or an ML-KEM parameter set, which the card's decapsulate command needs.
     alg: AlgorithmId,
     /// The slot's certificate, which recipient identifiers are matched against.
     certificate: Certificate,
@@ -400,6 +406,33 @@ impl RecipientCredential for YubiKeyRecipientKey<'_> {
             certval_cms::Error::Crypto(String::from("the YubiKey did not decrypt the key"))
         })?;
         unpad_pkcs1v15(&em, k)
+    }
+
+    fn decrypt_kem(
+        &self,
+        _env: &CmsEnvironment,
+        kdf: KdfAlgorithm,
+        wrap: KeyWrapAlgorithm,
+        kem_ct: &[u8],
+        ukm: Option<&[u8]>,
+        encrypted_key: &[u8],
+    ) -> certval_cms::Result<Zeroizing<Vec<u8>>> {
+        if !matches!(
+            self.alg,
+            AlgorithmId::MlKem512 | AlgorithmId::MlKem768 | AlgorithmId::MlKem1024
+        ) {
+            return Err(certval_cms::Error::Unrecognized);
+        }
+        let mut guard = self.yubikey.borrow_mut();
+        let yubikey: &mut YubiKey = &mut guard;
+        let ss = piv::decapsulate(yubikey, kem_ct, self.alg, self.slot).map_err(|e| {
+            if is_transient_yubikey_error(&e) {
+                error!("YubiKey went away while decapsulating a content encryption key: {e:?}");
+                self.transient_error.set(Some(e));
+            }
+            certval_cms::Error::Crypto(String::from("the YubiKey did not decapsulate the key"))
+        })?;
+        cek_from_kem_secret(kdf, wrap, &ss, ukm, encrypted_key)
     }
 }
 
@@ -514,7 +547,16 @@ pub(crate) async fn process_payloads(
         {
             match payload_type.as_string() {
                 Some(t) => {
-                    if "com.apple.security.scep" == t {
+                    if CMC_PAYLOAD_TYPE == t {
+                        // A post-quantum key, requested with CMC through the RA.
+                        let Some(content) =
+                            dict.get("PayloadContent").and_then(|c| c.as_dictionary())
+                        else {
+                            error!("CMC payload missing PayloadContent.");
+                            return Err(Error::Plist);
+                        };
+                        process_cmc_user_payload(yubikey, content, pin, mgmt_key).await?;
+                    } else if "com.apple.security.scep" == t {
                         let payload_content = match dict.get("PayloadContent") {
                             Some(pc) => match pc.as_dictionary() {
                                 Some(d) => d,
@@ -526,7 +568,10 @@ pub(crate) async fn process_payloads(
                                 }
                             },
                             None => {
-                                error!("SCEP payload missing PayloadContent.");
+                                error!(
+                                    "SCEP payload missing PayloadContent. Its keys: {:?}",
+                                    dict.keys().collect::<Vec<_>>()
+                                );
                                 return Err(Error::Plist);
                             }
                         };
@@ -610,12 +655,18 @@ pub(crate) async fn process_payloads(
     Ok(())
 }
 
-/// Determines the algorithm associated with the card authentication slow, i.e., RSA 2048, 3072 or 4096.
-pub(crate) fn get_card_auth_alg(yubikey: &mut YubiKey) -> Result<AlgorithmId> {
+/// Returns the slot and algorithm of the device key that the portal's UKM and recovery responses
+/// are encrypted to.
+///
+/// That is the RSA key in the card authentication slot, unless the slot's certificate is for an
+/// ML-DSA key. A YubiKey with post-quantum keys decrypts with the ML-KEM key in
+/// [PQC_KEM_SLOT](crate::misc_yubikey::pqc::PQC_KEM_SLOT) instead.
+pub(crate) fn get_device_decryption_key(yubikey: &mut YubiKey) -> Result<(SlotId, AlgorithmId)> {
     match get_cert_from_slot(yubikey, SlotId::CardAuthentication) {
+        Ok(c) if is_ml_dsa(&c) => Ok((PQC_KEM_SLOT, AlgorithmId::MlKem1024)),
         Ok(c) => {
             let enc_spki = c.tbs_certificate().subject_public_key_info().to_der()?;
-            get_rsa_algorithm(&enc_spki)
+            Ok((SlotId::CardAuthentication, get_rsa_algorithm(&enc_spki)?))
         }
         Err(e) => {
             error!("Failed to get certificate from CardAuthentication slot: {e:?}");

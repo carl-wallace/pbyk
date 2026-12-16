@@ -215,6 +215,7 @@ where
         enc_ed,
         ID_DATA,
         vec![message_type, sender_nonce, transaction_id],
+        &[],
     )
 }
 

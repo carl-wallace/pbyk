@@ -2,13 +2,13 @@
 
 use log::{error, info};
 
-use yubikey::{MgmKey, YubiKey, piv::SlotId};
+use yubikey::{MgmKey, YubiKey};
 
 use pbykcorelib::misc::network::get_profile;
 
 use crate::{
     Result,
-    misc_yubikey::utils::{get_card_auth_alg, process_payloads, verify_and_decrypt},
+    misc_yubikey::utils::{get_device_decryption_key, process_payloads, verify_and_decrypt},
     ota::OtaActionInputs,
 };
 
@@ -32,19 +32,9 @@ pub async fn ukm(
         ukm_inputs.serial
     );
 
-    let alg = get_card_auth_alg(yubikey)?;
+    let (slot, alg) = get_device_decryption_key(yubikey)?;
     let profile = get_profile(&ukm_inputs.to_ukm_url()).await?;
-    let dec = verify_and_decrypt(
-        yubikey,
-        SlotId::CardAuthentication,
-        &profile,
-        true,
-        pin,
-        mgmt_key,
-        env,
-        alg,
-    )
-    .await?;
+    let dec = verify_and_decrypt(yubikey, slot, &profile, true, pin, mgmt_key, env, alg).await?;
     match process_payloads(yubikey, &dec, pin, mgmt_key, env, true).await {
         Ok(_) => {
             info!(

@@ -68,6 +68,7 @@ pub(crate) fn build_signed_data<S, Sig>(
     content: &[u8],
     content_type: ObjectIdentifier,
     attributes: Vec<Attribute>,
+    certificates: &[Certificate],
 ) -> Result<Vec<u8>>
 where
     S: Signer<Sig> + DynSignatureAlgorithmIdentifier,
@@ -80,14 +81,15 @@ where
     for attribute in attributes {
         cms_signer = cms_signer.signed_attribute(attribute);
     }
-    let built = SignedDataBuilder::new(content)
-        .content_type(content_type)
-        .add_signer(cms_signer)
-        .build(&env)
-        .map_err(|e| {
-            error!("Failed to build SignedData: {e}");
-            Error::from(e)
-        })?;
+    let mut builder = SignedDataBuilder::new(content);
+    builder.content_type(content_type).add_signer(cms_signer);
+    for certificate in certificates {
+        builder.add_certificate(certificate.clone());
+    }
+    let built = builder.build(&env).map_err(|e| {
+        error!("Failed to build SignedData: {e}");
+        Error::from(e)
+    })?;
     Ok(built.content_info.to_der()?)
 }
 
@@ -225,12 +227,29 @@ where
     S: Signer<Sig> + DynSignatureAlgorithmIdentifier,
     Sig: SignatureBitStringEncoding,
 {
+    get_signed_data_with_certificates(signer, signers_cert, data_to_sign, encap_type, &[])
+}
+
+/// As [get_signed_data], and the SignedData also contains `certificates`, for example the CA
+/// certificates a recipient needs to build a path to the signer's certificate.
+pub fn get_signed_data_with_certificates<S, Sig>(
+    signer: &S,
+    signers_cert: &Certificate,
+    data_to_sign: &[u8],
+    encap_type: Option<ObjectIdentifier>,
+    certificates: &[Certificate],
+) -> Result<Vec<u8>>
+where
+    S: Signer<Sig> + DynSignatureAlgorithmIdentifier,
+    Sig: SignatureBitStringEncoding,
+{
     build_signed_data(
         signer,
         signers_cert.clone(),
         data_to_sign,
         encap_type.unwrap_or(ID_DATA),
         vec![],
+        certificates,
     )
 }
 

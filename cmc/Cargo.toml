@@ -1,0 +1,12 @@
+[package]
+name = "cmc"
+version = "0.1.0"
+publish = false
+edition = "2024"
+
+[dependencies]
+cms = "0.3.0-pre.2"
+const-oid = { version = "0.10.2", features = ["db"] }
+crmf = "0.3.0-rc.0"
+der = { version = "0.8.1", features = ["alloc", "derive", "oid", "pem"] }
+x509-cert = "0.3.0"

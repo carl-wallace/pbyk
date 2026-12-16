@@ -17,6 +17,7 @@ use yubikey::{
 };
 
 use pbykcorelib::misc::{
+    cmc::{CMC_PAYLOAD_TYPE, IssuedCertificate},
     network::post_body,
     utils::{get_as_string, get_signed_data},
 };
@@ -25,12 +26,13 @@ use crate::{
     Error, Result,
     misc_yubikey::{
         p12::import_p12,
+        pqc::{PQC_KEM_SLOT, is_ml_dsa, process_cmc_payloads, sign_with_device_key},
         retry::retry_after_pcsc_drop,
         scep::process_scep_payload,
         utils::{get_uuid_from_cert, verify_and_decrypt},
         yk_signer::YkSigner,
     },
-    ota::{OtaActionInputs, Phase2Request, Phase3Request, phase1, phase3},
+    ota::{OtaActionInputs, Phase2Request, Phase3Request, phase1, phase3, post_phase3},
     utils::get_cert_from_slot,
 };
 
@@ -57,6 +59,71 @@ fn sign_phase2<RL: RsaLength>(
             Err(Error::Pbykcorelib(e))
         }
     }
+}
+
+/// Returns the content of the CMC payload whose `Key Type` is `key_type` from the Phase 2 response.
+fn cmc_payload<'a>(payloads: &'a [plist::Value], key_type: &str) -> Result<&'a plist::Dictionary> {
+    for payload in payloads {
+        let Some(dict) = payload.as_dictionary() else {
+            continue;
+        };
+        if dict.get("PayloadType").and_then(|t| t.as_string()) != Some(CMC_PAYLOAD_TYPE) {
+            continue;
+        }
+        let Some(content) = dict.get("PayloadContent").and_then(|c| c.as_dictionary()) else {
+            continue;
+        };
+        if content.get("Key Type").and_then(|k| k.as_string()) == Some(key_type) {
+            return Ok(content);
+        }
+    }
+    error!("The Phase 2 response has no CMC payload for {key_type}");
+    Err(Error::Plist)
+}
+
+/// Executes Phase 2 for a YubiKey with post-quantum keys.
+///
+/// The request is signed by the ML-DSA key in the card authentication slot, through the
+/// self-signed certificate `self_signed_cert` from pre-enroll. The response is encrypted to the
+/// pre-enroll ML-KEM key in retired slot 20. It contains two CMC payloads, one for each device
+/// key, which are processed by [process_cmc_payloads]. Returns the issued ML-DSA certificate, with
+/// the CA certificates from its response.
+async fn phase2_pqc(
+    yubikey: &mut YubiKey,
+    phase2_req: &[u8],
+    self_signed_cert: &Certificate,
+    url: &str,
+    pin: &[u8],
+    mgmt_key: &MgmKey,
+    env: &str,
+) -> Result<IssuedCertificate> {
+    info!("Executing Phase 2 with post-quantum keys");
+    let signed = sign_with_device_key(yubikey, self_signed_cert, &[], phase2_req, pin, mgmt_key)?;
+    let p2resp = post_body(url, &signed, "application/pkcs7-signature; charset=utf-8").await?;
+    let phase2_resp_xml = verify_and_decrypt(
+        yubikey,
+        PQC_KEM_SLOT,
+        &p2resp,
+        true,
+        pin,
+        mgmt_key,
+        env,
+        AlgorithmId::MlKem1024,
+    )
+    .await?;
+
+    let profile2 = Value::from_reader(Cursor::new(phase2_resp_xml)).map_err(|e| {
+        error!("Failed to parse Phase2 response as a configuration profile: {e:?}");
+        Error::Plist
+    })?;
+    let Some(payloads) = profile2.as_array() else {
+        error!("Failed to parse Phase2 configuration profile as an array");
+        return Err(Error::Plist);
+    };
+    let signing = cmc_payload(payloads, "ML-DSA")?;
+    let kem = cmc_payload(payloads, "ML-KEM")?;
+    let cert = process_cmc_payloads(yubikey, signing, kem, pin, mgmt_key).await?;
+    Ok(cert)
 }
 
 /// Execute the phase 2 portion of the OTA protocol as part of Purebred enrollment
@@ -301,6 +368,32 @@ pub async fn enroll(
 
     let cert = get_cert_from_slot(yubikey, CardAuthentication)?;
 
+    let p3 = Phase3Request {
+        SERIAL: yubikey.serial().to_string(),
+        PRODUCT: yubikey.name().to_string(),
+        VERSION: yubikey.version().to_string(),
+        UDID: uuid.to_string(),
+    };
+    let mut p3_xml = vec![];
+    if let Err(e) = plist::to_writer_xml(&mut p3_xml, &p3) {
+        error!("Failed to encode Phase3 request: {e:?}");
+        return Err(Error::Plist);
+    }
+
+    if is_ml_dsa(&cert) {
+        let issued = phase2_pqc(yubikey, &p2_xml, &cert, &p1_resp_url, pin, mgmt_key, env).await?;
+        info!("Executing Phase 3");
+        let signed = sign_with_device_key(
+            yubikey,
+            &issued.certificate,
+            &issued.ca_certificates,
+            &p3_xml,
+            pin,
+            mgmt_key,
+        )?;
+        return post_phase3(&signed, &p1_resp_url).await;
+    }
+
     let new_cert_bytes = phase2(yubikey, &p2_xml, &cert, &p1_resp_url, pin, mgmt_key, env).await?;
     let new_cert = match Certificate::from_der(&new_cert_bytes) {
         Ok(c) => c,
@@ -313,17 +406,6 @@ pub async fn enroll(
     //----------------------------------------------------------------------------------
     // Phase 3
     //----------------------------------------------------------------------------------
-    let p3 = Phase3Request {
-        SERIAL: yubikey.serial().to_string(),
-        PRODUCT: yubikey.name().to_string(),
-        VERSION: yubikey.version().to_string(),
-        UDID: uuid.to_string(),
-    };
-    let mut p3_xml = vec![];
-    if let Err(e) = plist::to_writer_xml(&mut p3_xml, &p3) {
-        error!("Failed to encode Phase3 request: {e:?}");
-        return Err(Error::Plist);
-    }
 
     let enc_spki = new_cert
         .tbs_certificate()
