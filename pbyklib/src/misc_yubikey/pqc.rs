@@ -402,7 +402,15 @@ pub(crate) struct PqcDeviceCertificates {
 /// For now this means the PQC beta applet. It reports version 0.0.1 (development firmware), which
 /// the `yubikey` crate's `pqc-upstream` branch reports as 6.0.0, so 6.0.0 is what is tested here.
 /// Release firmware will need a different test.
+///
+/// Setting `PBYK_CLASSIC` to a non-empty value makes this false, so a PQC-capable YubiKey
+/// pre-enrolls with the classic device key. Test scripts use it to run a classic round and a PQC
+/// round on the same YubiKey.
 pub(crate) fn supports_pqc_keys(yubikey: &YubiKey) -> bool {
+    if std::env::var_os("PBYK_CLASSIC").is_some_and(|v| !v.is_empty()) {
+        info!("PBYK_CLASSIC is set: using the classic device key");
+        return false;
+    }
     yubikey.version()
         == Version {
             major: 6,
