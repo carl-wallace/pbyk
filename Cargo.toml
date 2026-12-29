@@ -11,6 +11,3 @@ debug = true
 
 [profile.release]
 debug = true
-
-[patch.crates-io]
-pkcs12    = { git = "https://github.com/RustCrypto/formats.git" }
