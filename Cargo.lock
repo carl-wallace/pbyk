@@ -609,6 +609,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "certval-pkcs12"
+version = "0.1.0-rc.1"
+source = "git+https://github.com/carl-wallace/certval-pkcs12.git#41b6516ad86b7d0562be9bedafc59af22aa1e224"
+dependencies = [
+ "cbc",
+ "cms",
+ "const-oid",
+ "crypto-common 0.2.2",
+ "der",
+ "des",
+ "hmac",
+ "log",
+ "pkcs12",
+ "pkcs5",
+ "pkcs8",
+ "rand_core 0.10.1",
+ "rc2",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "spki",
+ "subtle",
+ "x509-cert",
+ "zeroize",
+]
+
+[[package]]
 name = "certval-security-framework"
 version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4316,6 +4342,7 @@ dependencies = [
  "certval",
  "certval-cms",
  "certval-cng",
+ "certval-pkcs12",
  "cms",
  "const-oid",
  "der",
@@ -4326,7 +4353,6 @@ dependencies = [
  "pbykcorelib",
  "pcsc",
  "pkcs1",
- "pkcs12_builder",
  "pkcs8",
  "plist",
  "rand 0.10.4",
@@ -4541,40 +4567,15 @@ dependencies = [
 
 [[package]]
 name = "pkcs12"
-version = "0.2.0-pre.0"
-source = "git+https://github.com/RustCrypto/formats.git#4c5fadb155ebc05c4a8a3abc05e4e64a6a100614"
+version = "0.2.0-rc.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fd993500a1de8a428a2e6cc9a2ec942c99a801a88d58a24fb986c5ad3b767ca"
 dependencies = [
  "cms",
  "const-oid",
  "der",
  "digest 0.11.3",
  "spki",
- "x509-cert",
- "zeroize",
-]
-
-[[package]]
-name = "pkcs12_builder"
-version = "0.1.1"
-source = "git+https://github.com/carl-wallace/pkcs12_builder#8bbd287cd697e7c4d71df8cbf42675970d035302"
-dependencies = [
- "cbc",
- "cms",
- "const-oid",
- "crypto-common 0.2.2",
- "der",
- "des",
- "hmac",
- "log",
- "pkcs12",
- "pkcs5",
- "pkcs8",
- "rand_core 0.10.1",
- "rc2",
- "sha1 0.11.0",
- "sha2 0.11.1",
- "spki",
- "subtle",
  "x509-cert",
  "zeroize",
 ]

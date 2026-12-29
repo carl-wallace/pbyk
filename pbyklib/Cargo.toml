@@ -14,7 +14,7 @@ pbykcorelib = {path = "../pbykcorelib", default-features = false}
 base64ct = { version="1.8.3", features = ["alloc"] }
 # The builder, for the certificates-only SignedData pbyklib assembles.
 cms = { version = "0.3.0-pre.2", features = ["builder"] }
-pkcs12_builder = {git = "https://github.com/carl-wallace/pkcs12_builder"}
+pkcs12_builder = { package = "certval-pkcs12", git = "https://github.com/carl-wallace/certval-pkcs12.git" }
 const-oid = { version = "0.10.2", features = ["db"] }
 der = { version = "0.8.1", features = ["alloc", "derive", "oid", "pem"] }
 spki = "0.8.0"
