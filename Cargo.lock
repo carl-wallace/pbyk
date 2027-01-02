@@ -492,9 +492,9 @@ dependencies = [
 
 [[package]]
 name = "certval"
-version = "0.2.0-rc.6"
+version = "0.2.0-rc.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "642279a0e440ac704922300f325a7c6a6148bf5c075001bc475a8a12b46a174b"
+checksum = "d7d2e365f81f437efc3b205d2405bc48174a13ac5d3ccaaf204b475905f0b153"
 dependencies = [
  "base64ct",
  "cfg-if",
@@ -554,9 +554,9 @@ dependencies = [
 
 [[package]]
 name = "certval-cms"
-version = "0.1.0-rc.4"
+version = "0.1.0-rc.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d51f77939a0f4a05f043cf40f0a2f77aac4b2d1df364700f86550cbda7c89cb"
+checksum = "2728096955ef2a5b73656057fd4ce3e7fac7049b3a558ab2d754197ee7320c21"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -608,7 +608,8 @@ dependencies = [
 [[package]]
 name = "certval-pkcs12"
 version = "0.1.0-rc.1"
-source = "git+https://github.com/carl-wallace/certval-pkcs12.git#41b6516ad86b7d0562be9bedafc59af22aa1e224"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59d96a68b1e34ba2a79b503a5c499f515d571d79ff9a137b4df51dd453877d38"
 dependencies = [
  "cbc",
  "cms",
@@ -655,9 +656,9 @@ dependencies = [
 
 [[package]]
 name = "certval_stores_core"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44fecf43bb98f7aae251dae5fb5759cd9fb4fd00d2c8ee6015b1644d90f0849c"
+checksum = "dca61af611762254ed8ec1c3bc18eb833fca684aa62beef4c1403fe1eae6a7ec"
 dependencies = [
  "certval",
  "certval_stores_provider_core",
@@ -667,27 +668,27 @@ dependencies = [
 
 [[package]]
 name = "certval_stores_nipr"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bef418f994a3ea9e6d5ff098ec757cae2c1d95585e15224f7687108a639048f2"
+checksum = "47bf3d4e1cb8269273f1642f7c222c7a971e116476a9071afe6c61436d57afa8"
 dependencies = [
  "certval_stores_provider_core",
 ]
 
 [[package]]
 name = "certval_stores_pbdev"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7868e02b0b9e624c1c7059ee7c260440505ff7ac19ff81967b592288d49a6a48"
+checksum = "6877fd23477894c6ce675d34069db47240af2bf3a9326315d25ec26140fd2b27"
 dependencies = [
  "certval_stores_provider_core",
 ]
 
 [[package]]
 name = "certval_stores_provider_core"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46fa7b54ececc332fd705fb5f5f9e4424ab140c8fe6970f979ca03be677f5b28"
+checksum = "9e2215bf0c0f2c8052082b000ceb121b2624d1a8c635431836088ea80534633a"
 
 [[package]]
 name = "certval_stores_sipr"
@@ -2153,12 +2154,11 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "field-offset"
-version = "0.3.6"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38e2275cc4e4fc009b0669731a1e5ab7ebf11f469eaede2bab9309a5b4d6057f"
+checksum = "ad8997c5852f91b33ca373ba3682ce7bb3f17e42f92b801a138cd9ecec0b596c"
 dependencies = [
  "memoffset",
- "rustc_version",
 ]
 
 [[package]]
